@@ -213,6 +213,22 @@ struct PopupView: View {
     // of the variable's name as the header and the units used as the footer.
     // Inifinity frame on "=" operator aligns the formula to the left and the solution to the right of the row.
 
+    /// Current glucose, marked with where the number comes from: finger prick, smoothed, or neither
+    private var currentBGText: Text {
+        let value = Text(state.currentBG.formatted(for: state.units))
+        let marker: Text
+
+        if state.isCurrentBGManual {
+            marker = Text(Image(systemName: "drop.fill")).foregroundColor(.red)
+        } else if state.isCurrentBGSmoothed {
+            marker = Text(Image(systemName: "sparkles"))
+        } else {
+            return value
+        }
+
+        return marker + Text(verbatim: " ") + value
+    }
+
     /// Card showing insulin required to get current glucose to the target glucose based on insulin sensitivity.
     /// Formula: (Current Glucose - Target Glucose) / ISF = Glucose Correction Dose
     private var glucoseCardContent: some View {
@@ -233,17 +249,17 @@ struct PopupView: View {
             GridRow {
                 Text("(")
                     .operatorStyle()
-                Text(state.units == .mmolL ? state.currentBG.formattedAsMmolL : state.currentBG.description)
+                currentBGText
                     .valueStyle()
                 Text("−")
                     .operatorStyle()
-                Text(state.units == .mmolL ? state.target.formattedAsMmolL : state.target.description)
+                Text(state.target.formatted(for: state.units))
                     .valueStyle()
                 Text(")")
                     .operatorStyle()
                 Text("/")
                     .operatorStyle()
-                Text(state.units == .mmolL ? state.isf.formattedAsMmolL : state.isf.description)
+                Text(state.isf.formattedISF(for: state.units))
                     .valueStyle()
                 Text("=")
                     .operatorStyle()
@@ -462,11 +478,11 @@ struct PopupView: View {
 
             // Row 2: The delta calculation formula
             GridRow {
-                Text(state.units == .mmolL ? state.deltaBG.formattedAsMmolL : state.deltaBG.description)
+                Text(state.deltaBG.formattedDelta(for: state.units))
                     .valueStyle()
                 Text("/")
                     .operatorStyle()
-                Text(state.units == .mmolL ? state.isf.formattedAsMmolL : state.isf.description)
+                Text(state.isf.formattedISF(for: state.units))
                     .valueStyle()
                 Text("=")
                     .operatorStyle()
@@ -583,11 +599,11 @@ struct PopupView: View {
 
             // Row 2: The super bolus calculation formula.
             GridRow {
-                Text("\(state.currentBasal)")
+                Text(state.currentBasal.formatted(.insulin))
                     .valueStyle()
                 Text("×")
                     .operatorStyle()
-                Text((100 * state.sweetMealFactor).formatted() + " %")
+                Text(state.sweetMealFactor.formatted(.wholePercent))
                     .valueStyle()
                 Text("=").operatorStyle()
                     .frame(idealWidth: 10, maxWidth: .infinity, alignment: .trailing)
@@ -633,7 +649,7 @@ struct PopupView: View {
                         .valueStyle()
                     Text("×")
                         .operatorStyle()
-                    Text((100 * state.fraction).formatted() + " %")
+                    Text(state.fraction.formatted(.wholePercent))
                         .valueStyle()
                     Text("=")
                         .operatorStyle()
@@ -672,11 +688,11 @@ struct PopupView: View {
                     Text(insulinFormatter(state.wholeCalc)).valueStyle()
                     Text("×")
                         .operatorStyle()
-                    Text((100 * state.fraction).formatted() + " %")
+                    Text(state.fraction.formatted(.wholePercent))
                         .valueStyle()
                     Text("×")
                         .operatorStyle()
-                    Text((100 * state.fattyMealFactor).formatted() + " %")
+                    Text(state.fattyMealFactor.formatted(.wholePercent))
                         .valueStyle()
                     Text("=")
                         .operatorStyle()
@@ -717,7 +733,7 @@ struct PopupView: View {
                         Text(insulinFormatter(state.wholeCalc)).valueStyle()
                         Text("×")
                             .operatorStyle()
-                        Text((100 * state.fraction).formatted() + " %")
+                        Text(state.fraction.formatted(.wholePercent))
                             .valueStyle()
                         Text(")")
                             .operatorStyle()
@@ -836,7 +852,7 @@ struct PopupView: View {
             if isLoopStale {
                 Text("Last loop was > 15 m ago.")
                     .warningStyle(warningColor)
-            } else if state.currentBG < 54 {
+            } else if state.isGlucoseVeryLow {
                 Text("Glucose is very low.")
                     .warningStyle(.red)
             } else if state.minPredBG < 54 {
@@ -901,25 +917,6 @@ struct PopupView: View {
                     }
                     .secondaryStyle()
                 }
-            }
-
-            // What the algorithm itself asked for, shown because open loop never enacts it
-            if state.algorithmSuggestedBolus > 0 {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label(state.dosingMode.displayName, systemImage: state.dosingMode.icon)
-                            .font(.subheadline)
-                        Text("Trio would give").secondaryStyle()
-                    }
-                    Spacer()
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(insulinFormatter(state.algorithmSuggestedBolus, .down, true))
-                            .font(.headline)
-                        Text("U").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
             }
 
             // Recommended Bolus card with accent-colored background

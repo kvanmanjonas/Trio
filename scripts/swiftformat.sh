@@ -1,6 +1,7 @@
 #! /bin/sh
 
-if [ "$CI" = "true" ]; then
+# Xcode Cloud sets CI=TRUE, GitHub Actions CI=true
+if [ "$CI" = "true" ] || [ "$CI" = "TRUE" ]; then
 	echo "CI detected - skipping SwiftFormat."
 	exit 0
 fi
@@ -111,7 +112,6 @@ trailingClosures \
 --exclude LibreTransmitter \
 --exclude G7SensorKit \
 --exclude dexcom-share-client-swift \
---exclude CGMBLEKit \
 --exclude RileyLinkKit \
 --exclude MinimedKit \
 --exclude TidepoolService \
@@ -119,6 +119,10 @@ trailingClosures \
 --exclude MedtrumKit \
 --exclude OmnipodKit \
 --exclude LibreLoop \
---exclude LibreCRKit \
---exclude LoopAlgorithm \
---exclude AccuChekKit
+--exclude RoundWhiteDiscKit \
+--exclude AccuChekKit \
+--exclude EversenseKit \
+--exclude SyaiKit \
+--exclude G6SensorKit \
+--exclude TandemKit
+      

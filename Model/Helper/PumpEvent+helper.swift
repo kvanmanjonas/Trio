@@ -13,6 +13,16 @@ extension PumpEventStored {
         return request
     }
 
+    /// The determination whose temp basal or SMB this event reports. Nil for doses Trio's algorithm did not drive.
+    /// Call on the event's own context.
+    func drivingDetermination() throws -> OrefDetermination? {
+        guard let doseId, let context = managedObjectContext else { return nil }
+        let request = OrefDetermination.fetchRequest() as NSFetchRequest<OrefDetermination>
+        request.predicate = NSPredicate(format: "tempBasalDoseId == %@ OR smbDoseId == %@", doseId as NSUUID, doseId as NSUUID)
+        request.fetchLimit = 1
+        return try context.fetch(request).first
+    }
+
     // Preview
     @discardableResult static func makePreviewEvents(count: Int, provider: CoreDataStack) -> [PumpEventStored] {
         let context = provider.persistentContainer.viewContext
@@ -70,6 +80,7 @@ public extension PumpEventStored {
         case nsAnnouncement = "Announcement"
         case nsSensorChange = "Sensor Start"
         case nsExercise = "Exercise"
+        case nsProfileSwitch = "Profile Switch"
         case capillaryGlucose = "BG Check"
     }
 
@@ -81,7 +92,7 @@ public extension PumpEventStored {
 
 extension NSPredicate {
     // NULL-tolerant: the keypath's LEFT JOIN drops bolus rows under NOT (... == YES)
-    private static let notScheduledBasal = "(tempBasal == nil OR tempBasal.isScheduledBasal == NO)"
+    static let notScheduledBasal = "(tempBasal == nil OR tempBasal.isScheduledBasal == NO)"
 
     private static let notMutable = "isMutable == NO"
 
